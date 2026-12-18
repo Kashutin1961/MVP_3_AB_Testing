@@ -1,134 +1,181 @@
-# MVP-3: A/B Testing Techniques and Methods
+# A/A/B-тестирование маркетплейса
 
-_SkillFactory Data Science Program_
+Учебный проект курса Data Science (SkillFactory), посвящённый анализу результатов продуктового эксперимента и проверке надёжности статистических выводов.
 
-Thematic repository dedicated to studying A/B testing methodology, experimental design, statistical hypothesis testing, user segmentation strategies, Bayesian approaches, and practical techniques for evaluating product changes in real-world IT environments.
+**Ключевой результат:** в экспериментальной группе B доля покупок и оборот практически удвоились, однако A/A-тест выявил статистически значимые различия между контрольными группами. Рекомендовать внедрение нового алгоритма без дополнительной проверки экспериментального дизайна нельзя.
 
-## Goal
+## 1. Постановка задачи
 
-Learn the principles of A/B testing and experimentation, understand how to correctly design and conduct experiments, evaluate the statistical significance of results, avoid common pitfalls, and make reliable data-driven decisions based on user behavior and business metrics.
+Маркетплейс тестирует новый алгоритм. Необходимо проверить сопоставимость контрольных групп и определить, улучшает ли новый алгоритм ключевые продуктовые метрики.
 
-## Topics Covered
+| Группа | Назначение |
+| --- | --- |
+| A | Основная контрольная группа |
+| B | Экспериментальная группа (новый алгоритм) |
+| C | Дополнительная контрольная группа для A/A-теста |
 
-- Introduction to A/B Testing
-- Experimental Design
-- Control and Test Groups
-- Randomization Techniques
-- Statistical Hypothesis Testing
-- Type I and Type II Errors
-- Statistical Significance
-- p-values and Confidence Intervals
-- Sample Size Estimation
-- Power Analysis
-- Sequential Testing
-- Common A/B Testing Mistakes
-- Data Quality and Bias Detection
-- Bayesian A/B Testing
-- Multi-Armed Bandits
-- Multiple Hypothesis Testing
-- Bonferroni and FDR Corrections
-- Product Metrics and KPI Evaluation
-- Experiment Analysis and Interpretation
-- Making Business Decisions from Experiment Results
+Основные вопросы исследования:
 
-## Repository Structure
+- Корректно ли распределены пользователи между группами?
+- Сопоставимы ли контрольные группы A и C по продуктовым метрикам?
+- Какие изменения наблюдаются при сравнении A и B?
+- Достаточно ли надёжны результаты для принятия решения о внедрении алгоритма B?
+
+## 2. Исходные данные
+
+| Файл | Содержание | Количество записей |
+| --- | --- | ---: |
+| `sample_a.csv` | Действия пользователей группы A | 1 188 912 |
+| `sample_b.csv` | Действия пользователей группы B | 1 198 438 |
+| `sample_c.csv` | Действия пользователей группы C | 1 205 510 |
+| `item_prices.csv` | Справочник стоимости товаров | 1 000 |
+
+**Структура таблиц действий:**
+
+| Столбец | Описание |
+| --- | --- |
+| `user_id` | Идентификатор пользователя |
+| `item_id` | Идентификатор товара |
+| `action_id` | Тип действия: 0 — клик, 1 — просмотр, 2 — покупка |
+
+Справочник цен содержит столбцы `item_id` и `item_price`. Единица статистического анализа — пользователь (одна сессия на пользователя). Валюта в исходном описании не указана.
+
+## 3. Продуктовые метрики
+
+| Метрика | Определение |
+| --- | --- |
+| CTR (Click-Through Rate) | Количество кликов / количество просмотров |
+| Purchase Rate | Количество покупок / количество просмотров |
+| GMV (Gross Merchandise Value) | Суммарная стоимость приобретённых товаров |
+| GMV per User | GMV / количество пользователей |
+
+CTR и Purchase Rate рассчитываются как отношения сумм, а не как среднее индивидуальных пользовательских конверсий. GMV на пользователя используется для статистического сравнения среднего оборота независимо от размера группы.
+
+## 4. Методология исследования
+
+1. **Подготовка данных.** Проверка пропусков, допустимых типов действий, дубликатов, наличия просмотра для каждого клика и покупки. Проверка полноты и уникальности справочника цен.
+2. **Проверка сплитования.** Проверка пересечений пользователей и Sample Ratio Mismatch (SRM) с помощью критерия согласия χ² при предполагаемом распределении 1:1:1.
+3. **Расчёт метрик и EDA.** Агрегация по пользователям, расчёт CTR, Purchase Rate и GMV, визуализация, дополнительный анализ пользовательской воронки.
+4. **Проверка нормальности.** Критерий Шапиро–Уилка для распределения GMV на пользователя.
+5. **A/A-тест.** Сравнение групп A и C для проверки сопоставимости контрольных групп.
+6. **A/B-тест.** Сравнение групп A и B и оценка направления и величины наблюдаемых различий.
+7. **Интерпретация.** Доверительные интервалы, корректировка множественных сравнений и бизнес-рекомендации.
+
+### Статистические методы
+
+- Двусторонний Z-тест равенства долей для CTR и Purchase Rate.
+- Дельта-метод для отношений сумм с учётом кластеризации наблюдений по пользователям (основные выводы по CTR и Purchase Rate).
+- Двусторонний t-критерий Уэлча для сравнения среднего GMV на пользователя.
+- Поправка Холма отдельно для трёх основных гипотез каждого сравнения.
+- Индивидуальные 95%-е доверительные интервалы для разности метрик (без поправки на множественность).
+
+Уровень статистической значимости: **α = 0,05**.
+
+## 5. Результаты
+
+### 5.1. Качество данных и сопоставимость групп
+
+- Всего проанализировано 3 592 860 записей о действиях пользователей.
+- В таблицах действий не обнаружено пропусков, некорректных типов действий, полных дубликатов, кликов или покупок без соответствующего просмотра.
+- Пересечений пользователей между группами нет.
+- Для 43 из 955 уникальных товаров (4,50%) обнаружены разные цены. Для расчёта GMV использованы медианные цены.
+- SRM: p-value = 0,998661. Значимых отклонений от предполагаемой пропорции 1:1:1 не выявлено.
+
+### 5.2. Основные продуктовые метрики
+
+| Метрика | A | B | C |
+| --- | ---: | ---: | ---: |
+| Пользователи | 996 | 996 | 994 |
+| Просмотры | 951 130 | 951 141 | 949 221 |
+| Клики | 190 226 | 152 183 | 199 336 |
+| Покупки | 47 556 | 95 114 | 56 953 |
+| CTR | 20,00% | 16,00% | 21,00% |
+| Purchase Rate | 5,00% | 10,00% | 6,00% |
+| GMV | 50 858 316,50 | 101 642 728,00 | 60 856 770,00 |
+| GMV на пользователя | 51 062,57 | 102 050,93 | 61 224,11 |
+
+### 5.3. A/A-тест: C относительно A
+
+| Метрика | Относительное изменение | p-value (Холм) |
+| --- | ---: | ---: |
+| CTR | +5,00% | 3,85 × 10⁻⁶⁸ |
+| Purchase Rate | +20,00% | 4,22 × 10⁻¹⁹⁷ |
+| GMV на пользователя | +19,90% | 2,47 × 10⁻¹³¹ |
+
+**A/A-тест не пройден:** обнаружены статистически значимые различия по всем трём метрикам, несмотря на практически одинаковые размеры групп. Это указывает на возможные проблемы сплитования, состава аудитории, логирования или экспериментального дизайна.
+
+### 5.4. A/B-тест: B относительно A
+
+| Метрика | Относительное изменение | Статистический результат |
+| --- | ---: | --- |
+| CTR | −20,00% | Значимое снижение |
+| Purchase Rate | +100,00% | Значимый рост |
+| GMV на пользователя | +99,86% | Значимый рост |
+
+Все три различия статистически значимы после поправки Холма. Очень малые p-value в вычислениях могут отображаться как ноль из-за ограниченной численной точности.
+
+### 5.5. Дополнительная диагностика
+
+Доля покупок без соответствующего зарегистрированного клика составила 80,00% в A, 84,04% в B и 79,03% в C. Поэтому отношение общего количества покупок к кликам нельзя интерпретировать как вероятность покупки после клика. Отсутствие временных меток не позволяет установить порядок событий.
+
+По критерию Шапиро–Уилка гипотеза нормальности GMV на пользователя отвергается в группе C (p-value = 0,003673), но не отвергается в A и B. При выборках около 1 000 пользователей сравнение средних критерием Уэлча является разумным приближением при независимости наблюдений и отсутствии существенных выбросов.
+
+## 6. Выводы и бизнес-рекомендации
+
+Группа B демонстрирует потенциально положительный результат: больше покупок и почти двукратный рост оборота при снижении CTR. Однако контрольные группы не прошли A/A-тест. Наблюдаемые различия нельзя уверенно интерпретировать как причинный эффект нового алгоритма.
+
+Перед внедрением рекомендуется:
+
+1. Проверить механизм рандомизации и регистрации событий.
+2. Исследовать причины различий между контрольными группами.
+3. Уточнить фактические цены на момент покупок.
+4. Повторить A/A-тест, а затем A/B-тест после устранения выявленных проблем.
+5. Оценить практическую значимость эффектов и защитные бизнес-метрики.
+
+**Ограничения:** GMV является оценочным из-за неоднозначности цен; распределение 1:1:1 принято как рабочее предположение; отсутствие временных меток ограничивает анализ воронки. Выводы основаны на предоставленных учебных данных.
+
+## 7. Технологии
+
+- Python 3
+- Jupyter Notebook
+- Pandas, NumPy — обработка и агрегирование данных
+- SciPy, Statsmodels — статистический анализ
+- Matplotlib — визуализация
+
+## 8. Структура репозитория и запуск
+
+Рекомендуемая структура (имя ноутбука можно сохранить исходным):
 
 ```text
-docs/           Documentation and study notes
-notebooks/      Jupyter notebooks
-src/            Python source code
-data/           Datasets
-presentations/  Course presentations
-experiments/    Experimental work
-reports/        A/B test reports and findings
+.
+├── README.md
+├── notebooks/
+│   └── marketplace_ab_test.ipynb
+└── data/
+    ├── sample_a.csv
+    ├── sample_b.csv
+    ├── sample_c.csv
+    └── item_prices.csv
 ```
 
-## Environment
+1. Получите копию репозитория и перейдите в его корневую директорию.
+2. Установите необходимые библиотеки:
 
-Environment is managed through Conda:
+   ```bash
+   python -m pip install pandas numpy scipy statsmodels matplotlib jupyter
+   ```
 
-```bash
-conda env create -f environment.yml
-conda activate sf_mvp3
-```
+3. Поместите четыре исходных CSV-файла в каталог `data/`. Если их нет в репозитории, используйте предоставленные в рамках курса данные. Публикуйте файлы только при наличии разрешения на их распространение.
+4. Из каталога `notebooks/` запустите Jupyter:
 
-## Recommended Technology Stack
+   ```bash
+   cd notebooks
+   jupyter notebook
+   ```
 
-- Python
-- Pandas
-- NumPy
-- SciPy
-- Statsmodels
-- Scikit-learn
-- Matplotlib
-- Seaborn
-- Jupyter Notebook
+5. Откройте ноутбук с анализом и выполните все ячейки последовательно (Restart Kernel and Run All). Если расположение данных отличается от предложенной структуры, скорректируйте `DATA_DIR` в ячейке загрузки данных.
 
-## Learning Outcomes
+## 9. Контекст проекта
 
-By completing this module, I will be able to:
+Мини-проект выполнен в рамках обучения Data Science в SkillFactory, тема «A/B-тестирование: подготовка и проведение».
 
-- Understand the purpose and business value of A/B testing
-- Design statistically valid experiments
-- Correctly separate users into test and control groups
-- Avoid common experimental design mistakes
-- Calculate sample sizes and experiment duration
-- Apply classical statistical tests for A/B experiments
-- Interpret p-values, confidence intervals, and effect sizes
-- Analyze experiment results using real-world datasets
-- Apply Bayesian approaches to hypothesis testing
-- Use multi-armed bandit methods for adaptive experimentation
-- Perform multiple hypothesis testing corrections
-- Evaluate product changes using key business metrics
-- Draw reliable conclusions from experimental results
-- Make data-driven product decisions based on evidence
-
-## Module Overview
-
-A/B testing is one of the fundamental tools used by modern IT companies to validate product hypotheses and assess the impact of changes before large-scale deployment.
-
-A typical A/B test consists of:
-
-1. Dividing users into two groups:
-   - **Control Group** - receives the current version of a product or algorithm.
-   - **Test Group** - receives the modified version.
-
-2. Running the experiment for a predefined period of time.
-
-3. Measuring key metrics and comparing results between groups.
-
-4. Determining whether observed differences are statistically significant.
-
-5. Making an informed decision about whether the proposed change should be implemented.
-
-Throughout this module, special attention is given to experimental validity, statistical rigor, bias prevention, and practical interpretation of results in production environments.
-
-## Skills Acquired
-
-### Knowledge
-
-- What A/B testing is and where it is applied
-- Different types of A/B experiments and their use cases
-- Common mistakes encountered during experimentation
-- Principles of forming control and test groups
-- Bayesian multi-armed bandit algorithms
-- Methods for correcting multiple hypothesis testing
-
-### Practical Skills
-
-- Correctly organize experimental groups
-- Conduct different types of A/B tests
-- Evaluate product hypotheses using statistical methods
-- Apply Bayesian multi-armed bandits
-- Perform multiple hypothesis testing corrections
-- Analyze experimental data
-- Interpret statistical results
-- Formulate evidence-based product recommendations
-
-## Author
-
-**Evgeny Kashutin**
-
-GitHub: **Kashutin1961**
-
-Repository: https://github.com/Kashutin1961/MVP_3_AB_Testing
